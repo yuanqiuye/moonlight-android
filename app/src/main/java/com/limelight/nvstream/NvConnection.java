@@ -579,6 +579,19 @@ public class NvConnection {
         MoonBridge.sendControllerBatteryEvent(controllerNumber, batteryState, batteryPercentage);
     }
 
+    public int sendControllerRawHidReport(byte controllerNumber, byte reportType, byte[] reportData, byte reportLength) {
+        if (!isMonkey) {
+            return MoonBridge.sendControllerRawHidReport(controllerNumber, reportType, reportData, reportLength);
+        }
+        else {
+            return MoonBridge.LI_ERR_UNSUPPORTED;
+        }
+    }
+
+    public int getHostFeatureFlags() {
+        return MoonBridge.getHostFeatureFlags();
+    }
+
     public void sendUtf8Text(final String text) {
         if (!isMonkey) {
             MoonBridge.sendUtf8Text(text);

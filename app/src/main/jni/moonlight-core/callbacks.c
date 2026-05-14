@@ -38,6 +38,7 @@ static jmethodID BridgeClSetHdrModeMethod;
 static jmethodID BridgeClRumbleTriggersMethod;
 static jmethodID BridgeClSetMotionEventStateMethod;
 static jmethodID BridgeClSetControllerLEDMethod;
+static jmethodID BridgeClControllerRawHidReportMethod;
 static jbyteArray DecodedFrameBuffer;
 static jshortArray DecodedAudioBuffer;
 
@@ -102,6 +103,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     BridgeClRumbleTriggersMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClRumbleTriggers", "(SSS)V");
     BridgeClSetMotionEventStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClSetMotionEventState", "(SBS)V");
     BridgeClSetControllerLEDMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClSetControllerLED", "(SBBB)V");
+    BridgeClControllerRawHidReportMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClControllerRawHidReport", "(SB[BB)V");
 }
 
 int BridgeDrSetup(int videoFormat, int width, int height, int redrawRate, void* context, int drFlags) {
@@ -389,6 +391,28 @@ void BridgeClSetControllerLED(uint16_t controllerNumber, uint8_t r, uint8_t g, u
     }
 }
 
+void BridgeClControllerRawHidReport(uint16_t controllerNumber, uint8_t reportType, const uint8_t* reportData, uint8_t reportLength) {
+    JNIEnv* env = GetThreadEnv();
+
+    if (reportData == NULL || reportLength == 0 || reportLength > LI_HID_MAX_REPORT_SIZE) {
+        return;
+    }
+
+    jbyteArray reportByteArray = (*env)->NewByteArray(env, reportLength);
+    if (reportByteArray == NULL) {
+        return;
+    }
+
+    (*env)->SetByteArrayRegion(env, reportByteArray, 0, reportLength, (const jbyte*)reportData);
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClControllerRawHidReportMethod,
+                                 (jshort)controllerNumber, (jbyte)reportType, reportByteArray, (jbyte)reportLength);
+    (*env)->DeleteLocalRef(env, reportByteArray);
+    if ((*env)->ExceptionCheck(env)) {
+        // We will crash here
+        (*JVM)->DetachCurrentThread(JVM);
+    }
+}
+
 void BridgeClLogMessage(const char* format, ...) {
     va_list va;
     va_start(va, format);
@@ -426,6 +450,7 @@ static CONNECTION_LISTENER_CALLBACKS BridgeConnListenerCallbacks = {
         .rumbleTriggers = BridgeClRumbleTriggers,
         .setMotionEventState = BridgeClSetMotionEventState,
         .setControllerLED = BridgeClSetControllerLED,
+        .controllerRawHidReport = BridgeClControllerRawHidReport,
 };
 
 static bool

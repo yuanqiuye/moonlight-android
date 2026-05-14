@@ -36,6 +36,7 @@ import android.widget.Toast;
 import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.binding.input.driver.AbstractController;
+import com.limelight.binding.input.driver.SteamControllerRawHidBridge;
 import com.limelight.binding.input.driver.UsbDriverListener;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.nvstream.NvConnection;
@@ -51,6 +52,7 @@ import org.cgutman.shieldcontrollerextensions.SceConnectionType;
 import org.cgutman.shieldcontrollerextensions.SceManager;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.Locale;
 import java.util.Map;
 
 public class ControllerHandler implements InputManager.InputDeviceListener, UsbDriverListener {
@@ -122,6 +124,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Handler mainThreadHandler;
     private final HandlerThread backgroundHandlerThread;
     private final Handler backgroundThreadHandler;
+    private final SteamControllerRawHidBridge steamControllerRawHidBridge;
     private boolean hasGameController;
     private boolean stopped = false;
 
@@ -165,6 +168,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
             if ((dev.getSources() & InputDevice.SOURCE_JOYSTICK) != 0 ||
                     (dev.getSources() & InputDevice.SOURCE_GAMEPAD) != 0) {
+                if (isSteamControllerInputDevice(dev)) {
+                    continue;
+                }
+
                 // This looks like a gamepad, but we'll check X and Y to be sure
                 if (getMotionRangeForJoystickAxis(dev, MotionEvent.AXIS_X) != null &&
                     getMotionRangeForJoystickAxis(dev, MotionEvent.AXIS_Y) != null) {
@@ -210,6 +217,15 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // Register ourselves for input device notifications
         inputManager.registerInputDeviceListener(this, null);
+
+        steamControllerRawHidBridge = new SteamControllerRawHidBridge(activityContext, conn, backgroundThreadHandler,
+                new SteamControllerRawHidBridge.ActiveMaskProvider() {
+                    @Override
+                    public short getActiveGamepadMask(byte controllerNumber) {
+                        return (short)(getActiveControllerMask() | (1 << (controllerNumber & 0xFF)));
+                    }
+                });
+        steamControllerRawHidBridge.start();
     }
 
     private static InputDevice.MotionRange getMotionRangeForJoystickAxis(InputDevice dev, int axis) {
@@ -286,6 +302,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
 
         deviceVibrator.cancel();
+        steamControllerRawHidBridge.stop();
     }
 
     public void destroy() {
@@ -319,6 +336,22 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return (device.getSources() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
                 getMotionRangeForJoystickAxis(device, MotionEvent.AXIS_X) != null &&
                 getMotionRangeForJoystickAxis(device, MotionEvent.AXIS_Y) != null;
+    }
+
+    private static boolean isSteamControllerInputDevice(InputDevice device) {
+        if (device == null) {
+            return false;
+        }
+
+        if (device.getVendorId() == 0x28de) {
+            int productId = device.getProductId();
+            if (productId == 0x1106 || productId == 0x1142 || productId == 0x1303) {
+                return true;
+            }
+        }
+
+        String name = device.getName();
+        return name != null && name.toLowerCase(Locale.US).contains("steam controller");
     }
 
     private static boolean hasGamepadButtons(InputDevice device) {
@@ -374,6 +407,9 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
 
             if (hasJoystickAxes(dev)) {
+                if (isSteamControllerInputDevice(dev)) {
+                    continue;
+                }
                 LimeLog.info("Counting InputDevice: "+dev.getName());
                 mask |= 1 << count++;
             }
@@ -1026,6 +1062,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             if (event.getDeviceId() == -1) {
                 return defaultContext;
             }
+        }
+
+        if (steamControllerRawHidBridge.isStarted() && isSteamControllerInputDevice(event.getDevice())) {
+            return null;
         }
 
         // Return the existing context if it exists
@@ -2322,6 +2362,18 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 }
             }
         }
+    }
+
+    public void handleConnectionStarted() {
+        steamControllerRawHidBridge.setStreamingStarted(true);
+    }
+
+    public void handleControllerRawHidReport(short controllerNumber, byte reportType, byte[] reportData, byte reportLength) {
+        if (stopped) {
+            return;
+        }
+
+        steamControllerRawHidBridge.handleHostReport(controllerNumber, reportType, reportData, reportLength);
     }
 
     public boolean handleButtonUp(KeyEvent event) {

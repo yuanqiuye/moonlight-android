@@ -2384,6 +2384,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     public void connectionStarted() {
+        controllerHandler.handleConnectionStarted();
+
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -2481,6 +2483,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public void setControllerLED(short controllerNumber, byte r, byte g, byte b) {
         controllerHandler.handleSetControllerLED(controllerNumber, r, g, b);
+    }
+
+    @Override
+    public void controllerRawHidReport(short controllerNumber, byte reportType, byte[] reportData, byte reportLength) {
+        controllerHandler.handleControllerRawHidReport(controllerNumber, reportType, reportData, reportLength);
     }
 
     @Override

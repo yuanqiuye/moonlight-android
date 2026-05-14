@@ -102,6 +102,7 @@ public class MoonBridge {
     public static final byte LI_CTYPE_XBOX     = 0x01;
     public static final byte LI_CTYPE_PS       = 0x02;
     public static final byte LI_CTYPE_NINTENDO = 0x03;
+    public static final byte LI_CTYPE_STEAM    = 0x04;
 
     public static final short LI_CCAP_ANALOG_TRIGGERS = 0x01;
     public static final short LI_CCAP_RUMBLE          = 0x02;
@@ -111,6 +112,12 @@ public class MoonBridge {
     public static final short LI_CCAP_GYRO            = 0x20;
     public static final short LI_CCAP_BATTERY_STATE   = 0x40;
     public static final short LI_CCAP_RGB_LED         = 0x80;
+    public static final short LI_CCAP_RAW_HID_REPORTS = 0x100;
+
+    public static final byte LI_HID_REPORT_TYPE_INPUT   = 0x01;
+    public static final byte LI_HID_REPORT_TYPE_OUTPUT  = 0x02;
+    public static final byte LI_HID_REPORT_TYPE_FEATURE = 0x03;
+    public static final int LI_HID_MAX_REPORT_SIZE = 64;
 
     public static final byte LI_MOTION_TYPE_ACCEL = 0x01;
     public static final byte LI_MOTION_TYPE_GYRO  = 0x02;
@@ -326,6 +333,13 @@ public class MoonBridge {
         }
     }
 
+    public static void bridgeClControllerRawHidReport(short controllerNumber, byte reportType,
+                                                       byte[] reportData, byte reportLength) {
+        if (connectionListener != null) {
+            connectionListener.controllerRawHidReport(controllerNumber, reportType, reportData, reportLength);
+        }
+    }
+
     public static void setupBridge(VideoDecoderRenderer videoRenderer, AudioRenderer audioRenderer, NvConnectionListener connectionListener) {
         MoonBridge.videoRenderer = videoRenderer;
         MoonBridge.audioRenderer = audioRenderer;
@@ -381,6 +395,8 @@ public class MoonBridge {
 
     public static native int sendControllerBatteryEvent(byte controllerNumber, byte batteryState, byte batteryPercentage);
 
+    public static native int sendControllerRawHidReport(byte controllerNumber, byte reportType, byte[] reportData, byte reportLength);
+
     public static native void sendKeyboardInput(short keyMap, byte keyDirection, byte modifier, byte flags);
 
     public static native void sendMouseHighResScroll(short scrollAmount);
@@ -396,6 +412,8 @@ public class MoonBridge {
     public static native int getPendingAudioDuration();
 
     public static native int getPendingVideoFrames();
+
+    public static native int getHostFeatureFlags();
 
     public static native int testClientConnectivity(String testServerHostName, int referencePort, int testFlags);
 

@@ -97,6 +97,33 @@ Java_com_limelight_nvstream_jni_MoonBridge_sendControllerBatteryEvent(JNIEnv *en
     return LiSendControllerBatteryEvent(controllerNumber, batteryState, batteryPercentage);
 }
 
+JNIEXPORT jint JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_sendControllerRawHidReport(JNIEnv *env, jclass clazz,
+                                                                      jbyte controllerNumber,
+                                                                      jbyte reportType,
+                                                                      jbyteArray reportData,
+                                                                      jbyte reportLength) {
+    uint8_t reportBuffer[LI_HID_MAX_REPORT_SIZE];
+    jsize arrayLength;
+    jsize finalLength;
+
+    if (reportData == NULL) {
+        return -3;
+    }
+
+    arrayLength = (*env)->GetArrayLength(env, reportData);
+    finalLength = reportLength & 0xFF;
+    if (finalLength > arrayLength) {
+        finalLength = arrayLength;
+    }
+    if (finalLength <= 0 || finalLength > LI_HID_MAX_REPORT_SIZE) {
+        return -3;
+    }
+
+    (*env)->GetByteArrayRegion(env, reportData, 0, finalLength, (jbyte*)reportBuffer);
+    return LiSendControllerRawHidReport(controllerNumber, reportType, reportBuffer, (uint8_t)finalLength);
+}
+
 JNIEXPORT void JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_sendKeyboardInput(JNIEnv *env, jclass clazz, jshort keyCode, jbyte keyAction, jbyte modifiers, jbyte flags) {
     LiSendKeyboardEvent2(keyCode, keyAction, modifiers, flags);
@@ -166,6 +193,11 @@ Java_com_limelight_nvstream_jni_MoonBridge_getPendingAudioDuration(JNIEnv *env, 
 JNIEXPORT jint JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_getPendingVideoFrames(JNIEnv *env, jclass clazz) {
     return LiGetPendingVideoFrames();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_getHostFeatureFlags(JNIEnv *env, jclass clazz) {
+    return LiGetHostFeatureFlags();
 }
 
 JNIEXPORT jint JNICALL
